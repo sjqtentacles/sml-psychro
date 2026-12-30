@@ -15,27 +15,33 @@ struct
 
   fun humidityRatio {tC, rh, pressurePa} =
     let val e = rh * satVaporPressure tC
-    in 0.622 * e / (pressurePa - e) end
+    in if e >= pressurePa then raise Domain
+       else 0.622 * e / (pressurePa - e) end
 
-  fun satHumidityRatio tC pressurePa =
-    let val es = satVaporPressure tC
-    in 0.622 * es / (pressurePa - es) end
-
-  (* Sprung psychrometric equation: wet-bulb bisection *)
+  (* Sprung psychrometric equation, e = es(wb) - A * p * (tC - wb) with
+     A = 6.6e-4 * (1 + 0.00115 * wb), solved for wb by bisection. The
+     coefficient A relates vapor pressures, not humidity ratios. *)
   fun wetBulb {tC, rh, pressurePa} =
     let
-      val wActual = humidityRatio {tC = tC, rh = rh, pressurePa = pressurePa}
+      val () = if Real.isFinite tC andalso Real.isFinite rh
+                  andalso Real.isFinite pressurePa andalso rh >= 0.0
+               then () else raise Domain
+      val e = rh * satVaporPressure tC
       fun f wb =
-        satHumidityRatio wb pressurePa
-        - 6.6e~4 * (1.0 + 0.00115 * wb) * (tC - wb)
-        - wActual
-      fun bisect lo hi =
-        if hi - lo < 0.001 then (lo + hi) / 2.0
-        else let val mid = (lo + hi) / 2.0
-             in if f lo * f mid <= 0.0 then bisect lo mid
-                else bisect mid hi end
-      val dp = rhToDewPoint {tC = tC, rh = rh}
-    in bisect dp tC end
+        satVaporPressure wb
+        - 6.6e~4 * (1.0 + 0.00115 * wb) * pressurePa * (tC - wb)
+        - e
+      (* f increases from f lo <= 0 to f hi >= 0; the step count is capped so
+         that the loop ends whatever the magnitudes. *)
+      fun bisect (steps, lo, hi) =
+        let val mid = (lo + hi) / 2.0
+        in if steps = 0 orelse hi - lo < 0.001 then mid
+           else if f mid >= 0.0 then bisect (steps - 1, lo, mid)
+           else bisect (steps - 1, mid, hi) end
+      (* Dry air has no dew point: start just above the pole of the Magnus
+         formula at -243.12 C, where the vapor pressure vanishes. *)
+      val lo = if rh > 0.0 then rhToDewPoint {tC = tC, rh = rh} else ~243.0
+    in bisect (60, lo, tC) end
 
   fun enthalpyMoist {tC, w} =
     1.006 * tC + w * (2501.0 + 1.86 * tC)

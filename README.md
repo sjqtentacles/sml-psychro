@@ -50,7 +50,7 @@ Humidity ratio at sea-level pressure:
   humidityRatio {tC=25.0, rh=0.5, pressurePa=101325.0} = 0.009853 kg/kg
 
 Wet-bulb temperature (Sprung equation, bisection):
-  wetBulb {tC=30.0, rh=0.5, pressurePa=101325.0} = 23.18 C
+  wetBulb {tC=30.0, rh=0.5, pressurePa=101325.0} = 22.12 C
 
 Moist-air enthalpy:
   enthalpyMoist {tC=25.0, w=0.009853} = 50.250 kJ/kg
@@ -59,7 +59,9 @@ Moist-air enthalpy:
 ## Scope and limitations
 
 - Saturation vapor pressure uses the **Magnus formula** (accurate to ~0.1% for 0..60 °C; ~2% error near 100 °C).
-- Wet-bulb uses the **Sprung psychrometric equation** with bisection between dew point and dry-bulb.
+- Wet-bulb uses the **Sprung psychrometric equation** with bisection between dew point and dry-bulb. It raises `Domain` for a negative relative humidity or a non-finite argument.
+- `humidityRatio` raises `Domain` when the vapor pressure reaches the total pressure (from about 99.3 °C for saturated air at sea level).
+- `rhToDewPoint` is NaN for `rh <= 0`: completely dry air has no dew point.
 - All relative-humidity inputs are in the range **0..1**.
 - Enthalpy uses the standard linear approximation (ASHRAE).
 - No ice-bulb or below-freezing corrections.
